@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 void main() {
   runApp(const MyApp());
 }
@@ -11,9 +12,9 @@ class MyApp extends StatefulWidget {
 }
 
 class _MyAppState extends State<MyApp> {
-  int height = 170;
+  int height = 165;
   int weight = 60;
-  int age = 30;
+  int age = 25;
   int gender = 0;
 
   @override

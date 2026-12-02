@@ -1,3 +1,6 @@
 {
-    "cmake.sourceDirectory": "C:/Users/kdlan/OneDrive/Documents/KSU/SEM 6/Mobile App Application/flutter_application_1/linux"
+    "cmake.sourceDirectory": "C:/Users/kdlan/OneDrive/Documents/KSU/SEM 6/Mobile App Application/flutter_application_1/linux",
+    "java.configuration.updateBuildConfiguration": "interactive",
+    "editor.showDeprecated": false,
+    "editor.suggest.showDeprecated": true
 }
