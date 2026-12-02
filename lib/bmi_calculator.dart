@@ -1,3 +1,4 @@
+//flutter run -t lib/bmi_calculator.dart
 import 'package:flutter/material.dart';
 
 void main() {
