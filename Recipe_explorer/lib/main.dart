@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 
 import 'models/meal.dart';
@@ -21,10 +22,11 @@ class MoMRecipeApp extends StatefulWidget {
 }
 
 class _MoMRecipeAppState extends State<MoMRecipeApp> {
-  bool _isDarkMode = false;
-  bool _favoritesLoaded = false;
   int _selectedIndex = 0;
+  bool _darkMode = false;
+  bool _favoritesLoaded = false;
 
+  final FavoritesStorage _storage = FavoritesStorage();
   List<Meal> _favorites = [];
 
   @override
@@ -35,47 +37,32 @@ class _MoMRecipeAppState extends State<MoMRecipeApp> {
 
   Future<void> _loadFavorites() async {
     try {
-      final meals = await FavoritesStorage.loadFavorites();
-
+      final saved = await _storage.loadFavorites();
       if (!mounted) return;
-
       setState(() {
-        _favorites = meals;
+        _favorites = saved;
         _favoritesLoaded = true;
       });
     } catch (_) {
       if (!mounted) return;
-
-      setState(() {
-        _favoritesLoaded = true;
-      });
+      setState(() => _favoritesLoaded = true);
     }
   }
 
-  bool _isFavorite(String id) {
-    return _favorites.any((meal) => meal.id == id);
+  bool _isFavorite(Meal meal) {
+    return _favorites.any((item) => item.id == meal.id);
   }
 
   Future<void> _toggleFavorite(Meal meal) async {
     setState(() {
-      if (_isFavorite(meal.id)) {
+      if (_isFavorite(meal)) {
         _favorites.removeWhere((item) => item.id == meal.id);
       } else {
         _favorites.add(meal);
       }
     });
 
-    try {
-      await FavoritesStorage.saveFavorites(_favorites);
-    } catch (error) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not save favorites.'),
-        ),
-      );
-    }
+    await _storage.saveFavorites(_favorites);
   }
 
   void _openMeal(Meal meal) {
@@ -84,53 +71,34 @@ class _MoMRecipeAppState extends State<MoMRecipeApp> {
       MaterialPageRoute(
         builder: (_) => MealDetailScreen(
           meal: meal,
-          isFavorite: _isFavorite(meal.id),
+          isFavorite: _isFavorite(meal),
           onFavoriteTap: () => _toggleFavorite(meal),
+          isFavoriteNow: () => _isFavorite(meal),
         ),
       ),
-    );
+    ).then((_) {
+      if (mounted) setState(() {});
+    });
   }
 
-  ThemeData _buildTheme(bool dark) {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF718B73),
-      brightness: dark ? Brightness.dark : Brightness.light,
-    );
+  ThemeData _theme(bool dark) {
+    const seed = Color(0xFF66856C);
 
     return ThemeData(
       useMaterial3: true,
-      colorScheme: colorScheme,
-      scaffoldBackgroundColor: dark
-          ? const Color(0xFF202B27)
-          : const Color(0xFFF6F1E7),
-      appBarTheme: AppBarTheme(
-        backgroundColor: dark
-            ? const Color(0xFF26352E)
-            : const Color(0xFFF6F1E7),
-        foregroundColor: dark
-            ? const Color(0xFFF3EBDD)
-            : const Color(0xFF34483B),
-        elevation: 0,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: seed,
+        brightness: dark ? Brightness.dark : Brightness.light,
+      ),
+      scaffoldBackgroundColor:
+          dark ? const Color(0xFF171D19) : const Color(0xFFF7F7F0),
+      appBarTheme: const AppBarTheme(
         centerTitle: false,
+        elevation: 0,
       ),
-      cardTheme: CardThemeData(
-        color: dark
-            ? const Color(0xFF2D3B34)
-            : Colors.white,
-        elevation: 2,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: dark
-            ? const Color(0xFF2D3B34)
-            : Colors.white,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
-        ),
+      cardTheme: const CardThemeData(
+        elevation: 1,
+        margin: EdgeInsets.all(6),
       ),
     );
   }
@@ -138,24 +106,25 @@ class _MoMRecipeAppState extends State<MoMRecipeApp> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      HomeScreen(onOpenMeal: _openMeal),
+      HomeScreen(
+        onMealTap: _openMeal,
+        isFavorite: _isFavorite,
+        onFavoriteTap: _toggleFavorite,
+      ),
       SearchScreen(
-        onOpenMeal: _openMeal,
-        favorites: _favorites,
+        onMealTap: _openMeal,
+        isFavorite: _isFavorite,
         onFavoriteTap: _toggleFavorite,
       ),
       FavoritesScreen(
-        favorites: _favorites,
-        isLoaded: _favoritesLoaded,
-        onOpenMeal: _openMeal,
-        onFavoriteTap: _toggleFavorite,
+        meals: _favorites,
+        onMealTap: _openMeal,
+        onRemove: _toggleFavorite,
       ),
       AboutScreen(
-        isDarkMode: _isDarkMode,
-        onThemeChanged: (value) {
-          setState(() {
-            _isDarkMode = value;
-          });
+        darkMode: _darkMode,
+        onDarkModeChanged: (value) {
+          setState(() => _darkMode = value);
         },
       ),
     ];
@@ -163,20 +132,20 @@ class _MoMRecipeAppState extends State<MoMRecipeApp> {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'MoM Recipe',
-      theme: _buildTheme(false),
-      darkTheme: _buildTheme(true),
-      themeMode: _isDarkMode ? ThemeMode.dark : ThemeMode.light,
+      theme: _theme(false),
+      darkTheme: _theme(true),
+      themeMode: _darkMode ? ThemeMode.dark : ThemeMode.light,
       home: Scaffold(
-        body: IndexedStack(
-          index: _selectedIndex,
-          children: pages,
-        ),
+        body: !_favoritesLoaded
+            ? const Center(child: CircularProgressIndicator())
+            : IndexedStack(
+                index: _selectedIndex,
+                children: pages,
+              ),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _selectedIndex,
           onDestinationSelected: (index) {
-            setState(() {
-              _selectedIndex = index;
-            });
+            setState(() => _selectedIndex = index);
           },
           destinations: const [
             NavigationDestination(
@@ -194,7 +163,7 @@ class _MoMRecipeAppState extends State<MoMRecipeApp> {
               label: 'Favorites',
             ),
             NavigationDestination(
-              icon: Icon(Icons.person_outline),
+              icon: Icon(Icons.info_outline),
               label: 'About',
             ),
           ],

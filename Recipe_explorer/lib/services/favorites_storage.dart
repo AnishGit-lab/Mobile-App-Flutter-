@@ -1,25 +1,23 @@
-import 'dart:convert';
 
+import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/meal.dart';
 
 class FavoritesStorage {
-  static const String _key = 'mom_recipe_favorites';
+  static const String _key = 'saved_favorite_meals';
 
-  static Future<List<Meal>> loadFavorites() async {
+  Future<List<Meal>> loadFavorites() async {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getStringList(_key) ?? [];
 
     return saved.map((item) {
-      final decoded = jsonDecode(item);
-      return Meal.fromJson(
-        Map<String, dynamic>.from(decoded),
-      );
+      final json = jsonDecode(item) as Map<String, dynamic>;
+      return Meal.fromJson(json);
     }).toList();
   }
 
-  static Future<void> saveFavorites(List<Meal> meals) async {
+  Future<void> saveFavorites(List<Meal> meals) async {
     final prefs = await SharedPreferences.getInstance();
 
     final saved = meals

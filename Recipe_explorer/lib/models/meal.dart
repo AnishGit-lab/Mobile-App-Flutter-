@@ -1,3 +1,4 @@
+
 class Meal {
   final String id;
   final String name;
@@ -22,12 +23,14 @@ class Meal {
   });
 
   factory Meal.fromJson(Map<String, dynamic> json) {
-    final List<String> ingredients = [];
-    final List<String> measures = [];
+    final ingredients = <String>[];
+    final measures = <String>[];
 
     for (int i = 1; i <= 20; i++) {
-      final ingredient = json['strIngredient$i']?.toString().trim() ?? '';
-      final measure = json['strMeasure$i']?.toString().trim() ?? '';
+      final ingredient =
+          json['strIngredient$i']?.toString().trim() ?? '';
+      final measure =
+          json['strMeasure$i']?.toString().trim() ?? '';
 
       if (ingredient.isNotEmpty) {
         ingredients.add(ingredient);

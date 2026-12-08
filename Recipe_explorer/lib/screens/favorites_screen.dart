@@ -1,69 +1,58 @@
+
 import 'package:flutter/material.dart';
 
 import '../models/meal.dart';
 import '../widgets/meal_card.dart';
 
 class FavoritesScreen extends StatelessWidget {
-  final List<Meal> favorites;
-  final bool isLoaded;
-  final ValueChanged<Meal> onOpenMeal;
-  final ValueChanged<Meal> onFavoriteTap;
+  final List<Meal> meals;
+  final ValueChanged<Meal> onMealTap;
+  final ValueChanged<Meal> onRemove;
 
   const FavoritesScreen({
     super.key,
-    required this.favorites,
-    required this.isLoaded,
-    required this.onOpenMeal,
-    required this.onFavoriteTap,
+    required this.meals,
+    required this.onMealTap,
+    required this.onRemove,
   });
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('My Favorites')),
-      body: !isLoaded
-          ? const Center(child: CircularProgressIndicator())
-          : favorites.isEmpty
-              ? const Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.favorite_border,
-                        size: 65,
-                        color: Colors.grey,
-                      ),
-                      SizedBox(height: 12),
-                      Text(
-                        'No favorite recipes yet.',
-                        style: TextStyle(fontSize: 16),
-                      ),
-                      SizedBox(height: 5),
-                      Text('Save recipes to find them here.'),
-                    ],
-                  ),
-                )
-              : GridView.builder(
-                  padding: const EdgeInsets.all(12),
-                  itemCount: favorites.length,
-                  gridDelegate:
-                      const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                    childAspectRatio: 0.82,
-                  ),
-                  itemBuilder: (context, index) {
-                    final meal = favorites[index];
+      body: meals.isEmpty
+          ? const Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.favorite_border, size: 64),
+                  SizedBox(height: 12),
+                  Text('You have not saved any recipes yet.'),
+                  Text('Tap the heart on a recipe to save it.'),
+                ],
+              ),
+            )
+          : GridView.builder(
+              padding: const EdgeInsets.all(10),
+              itemCount: meals.length,
+              gridDelegate:
+                  const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                childAspectRatio: 0.82,
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
+              ),
+              itemBuilder: (context, index) {
+                final meal = meals[index];
 
-                    return MealCard(
-                      meal: meal,
-                      onTap: () => onOpenMeal(meal),
-                      isFavorite: true,
-                      onFavoriteTap: () => onFavoriteTap(meal),
-                    );
-                  },
-                ),
+                return MealCard(
+                  meal: meal,
+                  isFavorite: true,
+                  onTap: () => onMealTap(meal),
+                  onFavoriteTap: () => onRemove(meal),
+                );
+              },
+            ),
     );
   }
 }

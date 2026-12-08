@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 
+import 'package:flutter/material.dart';
 import '../models/meal.dart';
 
 class MealCard extends StatelessWidget {
@@ -18,11 +18,8 @@ class MealCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Card(
       clipBehavior: Clip.antiAlias,
-      elevation: 2,
       child: InkWell(
         onTap: onTap,
         child: Column(
@@ -35,24 +32,24 @@ class MealCard extends StatelessWidget {
                   Image.network(
                     meal.image,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      color: theme.colorScheme.surfaceContainerHighest,
-                      child: const Icon(Icons.restaurant, size: 45),
+                    errorBuilder: (_, __, ___) =>
+                        const ColoredBox(
+                      color: Colors.black12,
+                      child: Icon(Icons.restaurant, size: 48),
                     ),
                   ),
                   if (onFavoriteTap != null)
                     Positioned(
-                      top: 7,
-                      right: 7,
+                      top: 6,
+                      right: 6,
                       child: CircleAvatar(
-                        backgroundColor: Colors.white.withValues(alpha: 0.9),
+                        backgroundColor: Colors.white,
                         child: IconButton(
-                          padding: EdgeInsets.zero,
                           icon: Icon(
                             isFavorite
                                 ? Icons.favorite
                                 : Icons.favorite_border,
-                            color: Colors.redAccent,
+                            color: Colors.red,
                           ),
                           onPressed: onFavoriteTap,
                         ),
@@ -67,9 +64,8 @@ class MealCard extends StatelessWidget {
                 meal.name,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+                style: Theme.of(context).textTheme.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.bold),
               ),
             ),
           ],
