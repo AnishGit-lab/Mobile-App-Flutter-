@@ -1,329 +1,193 @@
-
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/meal.dart';
-import '../services/meal_api.dart';
 
 class MealDetailScreen extends StatefulWidget {
-  final String mealId;
-  final List<Meal> favorites;
-  final Future<void> Function(Meal) onToggleFavorite;
+  final Meal meal;
+  final bool isFavorite;
+  final VoidCallback onFavoriteTap;
 
   const MealDetailScreen({
     super.key,
-    required this.mealId,
-    required this.favorites,
-    required this.onToggleFavorite,
+    required this.meal,
+    required this.isFavorite,
+    required this.onFavoriteTap,
   });
 
   @override
-  State<MealDetailScreen> createState() =>
-      _MealDetailScreenState();
+  State<MealDetailScreen> createState() => _MealDetailScreenState();
 }
 
-class _MealDetailScreenState
-    extends State<MealDetailScreen> {
-  Meal? meal;
-
-  bool isLoading = true;
-  bool isFavorite = false;
-
-  String errorMessage = '';
+class _MealDetailScreenState extends State<MealDetailScreen> {
+  late bool _isFavorite;
 
   @override
   void initState() {
     super.initState();
-
-    isFavorite = widget.favorites.any(
-      (item) => item.id == widget.mealId,
-    );
-
-    loadMealDetails();
+    _isFavorite = widget.isFavorite;
   }
 
-  Future<void> loadMealDetails() async {
-    setState(() {
-      isLoading = true;
-      errorMessage = '';
-    });
+  Future<void> _openYoutube() async {
+    final url = Uri.tryParse(widget.meal.youtubeUrl);
+
+    if (url == null ||
+        !url.isAbsolute ||
+        !['http', 'https'].contains(url.scheme)) {
+      return;
+    }
 
     try {
-      final result = await MealApi.fetchMealDetails(
-        widget.mealId,
+      final success = await launchUrl(
+        url,
+        mode: LaunchMode.externalApplication,
       );
 
-      if (!mounted) return;
-
-      if (result == null) {
-        setState(() {
-          errorMessage = 'Recipe details not found.';
-          isLoading = false;
-        });
-        return;
+      if (!success && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open the video.')),
+        );
       }
-
-      setState(() {
-        meal = result;
-        isLoading = false;
-      });
-    } catch (error) {
+    } catch (_) {
       if (!mounted) return;
-
-      setState(() {
-        errorMessage =
-            'Unable to load recipe details. Check your internet connection.';
-        isLoading = false;
-      });
-    }
-  }
-
-  Future<void> toggleFavorite() async {
-    if (meal == null) return;
-
-    setState(() {
-      isFavorite = !isFavorite;
-    });
-
-    try {
-      await widget.onToggleFavorite(meal!);
-    } catch (error) {
-      if (!mounted) return;
-
-      setState(() {
-        isFavorite = !isFavorite;
-      });
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Unable to update favorites.'),
-        ),
+        const SnackBar(content: Text('Could not open the video.')),
       );
     }
-  }
-
-  Widget sectionTitle(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(
-        top: 22,
-        bottom: 12,
-      ),
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 21,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final meal = widget.meal;
+    final theme = Theme.of(context);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Recipe Details'),
         actions: [
-          if (meal != null)
-            IconButton(
-              onPressed: toggleFavorite,
-              icon: Icon(
-                isFavorite
-                    ? Icons.favorite
-                    : Icons.favorite_border,
-                color: isFavorite
-                    ? Colors.red
-                    : Colors.white,
-              ),
-              tooltip: isFavorite
-                  ? 'Remove from favorites'
-                  : 'Add to favorites',
+          IconButton(
+            onPressed: () {
+              setState(() {
+                _isFavorite = !_isFavorite;
+              });
+              widget.onFavoriteTap();
+            },
+            icon: Icon(
+              _isFavorite ? Icons.favorite : Icons.favorite_border,
+              color: Colors.redAccent,
             ),
+            tooltip: 'Favorite',
+          ),
         ],
       ),
-      body: isLoading
-          ? const Center(
-              child: CircularProgressIndicator(),
-            )
-          : errorMessage.isNotEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          errorMessage,
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 15),
-                        ElevatedButton.icon(
-                          onPressed: loadMealDetails,
-                          icon: const Icon(Icons.refresh),
-                          label: const Text('Retry'),
-                        ),
-                      ],
+      body: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Image.network(
+              meal.image,
+              width: double.infinity,
+              height: 250,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const SizedBox(
+                height: 250,
+                child: Center(child: Icon(Icons.restaurant, size: 60)),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    meal.name,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
-                )
-              : meal == null
-                  ? const Center(
-                      child: Text('Recipe not available.'),
-                    )
-                  : SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment:
-                            CrossAxisAlignment.start,
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      Chip(
+                        avatar: const Icon(Icons.restaurant_menu, size: 18),
+                        label: Text(meal.category.isEmpty
+                            ? 'Recipe'
+                            : meal.category),
+                      ),
+                      Chip(
+                        avatar: const Icon(Icons.public, size: 18),
+                        label: Text(
+                          meal.area.isEmpty ? 'Unknown area' : meal.area,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 22),
+                  Text(
+                    'Ingredients',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  ...List.generate(meal.ingredients.length, (index) {
+                    final measure = index < meal.measures.length
+                        ? meal.measures[index]
+                        : '';
+
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 5),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Image.network(
-                            meal!.image,
-                            width: double.infinity,
-                            height: 250,
-                            fit: BoxFit.cover,
-                            errorBuilder:
-                                (context, error, stackTrace) {
-                              return const SizedBox(
-                                height: 250,
-                                child: Center(
-                                  child: Icon(
-                                    Icons.restaurant,
-                                    size: 70,
-                                  ),
-                                ),
-                              );
-                            },
+                          const Icon(
+                            Icons.check_circle_outline,
+                            size: 19,
                           ),
-
-                          Padding(
-                            padding: const EdgeInsets.all(18),
-                            child: Column(
-                              crossAxisAlignment:
-                                  CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  meal!.name,
-                                  style: const TextStyle(
-                                    fontSize: 26,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-
-                                const SizedBox(height: 12),
-
-                                Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.category,
-                                      color: Colors.deepOrange,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        'Category: ${meal!.category.isEmpty ? "Unknown" : meal!.category}',
-                                      ),
-                                    ),
-                                  ],
-                                ),
-
-                                const SizedBox(height: 8),
-
-                                Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.public,
-                                      color: Colors.deepOrange,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        'Area: ${meal!.area.isEmpty ? "Unknown" : meal!.area}',
-                                      ),
-                                    ),
-                                  ],
-                                ),
-
-                                sectionTitle('Ingredients'),
-
-                                if (meal!.ingredients.isEmpty)
-                                  const Text(
-                                    'No ingredients available.',
-                                  )
-                                else
-                                  ...List.generate(
-                                    meal!.ingredients.length,
-                                    (index) {
-                                      final measure =
-                                          index < meal!.measures.length
-                                              ? meal!.measures[index]
-                                              : '';
-
-                                      return Padding(
-                                        padding:
-                                            const EdgeInsets.only(
-                                          bottom: 10,
-                                        ),
-                                        child: Row(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            const Icon(
-                                              Icons.check_circle,
-                                              color: Colors.green,
-                                              size: 20,
-                                            ),
-                                            const SizedBox(width: 10),
-                                            Expanded(
-                                              child: Text(
-                                                '${measure.isEmpty ? "" : "$measure "}${meal!.ingredients[index]}',
-                                                style: const TextStyle(
-                                                  fontSize: 15,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      );
-                                    },
-                                  ),
-
-                                sectionTitle('Cooking Instructions'),
-
-                                Text(
-                                  meal!.instructions.isEmpty
-                                      ? 'Instructions are not available.'
-                                      : meal!.instructions,
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    height: 1.7,
-                                  ),
-                                  textAlign: TextAlign.justify,
-                                ),
-
-                                const SizedBox(height: 25),
-
-                                SizedBox(
-                                  width: double.infinity,
-                                  child: ElevatedButton.icon(
-                                    onPressed: toggleFavorite,
-                                    icon: Icon(
-                                      isFavorite
-                                          ? Icons.favorite
-                                          : Icons.favorite_border,
-                                    ),
-                                    label: Text(
-                                      isFavorite
-                                          ? 'Remove from Favorites'
-                                          : 'Add to Favorites',
-                                    ),
-                                  ),
-                                ),
-
-                                const SizedBox(height: 20),
-                              ],
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              '$measure ${meal.ingredients[index]}'.trim(),
                             ),
                           ),
                         ],
                       ),
+                    );
+                  }),
+                  const SizedBox(height: 22),
+                  Text(
+                    'Instructions',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
                     ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    meal.instructions.isEmpty
+                        ? 'No instructions available.'
+                        : meal.instructions,
+                    style: theme.textTheme.bodyLarge?.copyWith(height: 1.6),
+                  ),
+                  const SizedBox(height: 25),
+                  if (meal.youtubeUrl.isNotEmpty)
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: _openYoutube,
+                        icon: const Icon(Icons.play_circle_outline),
+                        label: const Text('Watch Recipe on YouTube'),
+                      ),
+                    ),
+                  const SizedBox(height: 25),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

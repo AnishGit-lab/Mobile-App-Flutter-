@@ -1,91 +1,89 @@
-
 import 'dart:convert';
-
 import 'package:http/http.dart' as http;
 
 import '../models/category.dart';
 import '../models/meal.dart';
 
 class MealApi {
-  static const String baseUrl =
+  static const String _baseUrl =
       'https://www.themealdb.com/api/json/v1/1';
 
-  static Future<dynamic> _get(String endpoint) async {
+  Future<dynamic> _get(String endpoint) async {
+    final uri = Uri.parse('$_baseUrl/$endpoint');
+
     final response = await http
-        .get(Uri.parse('$baseUrl/$endpoint'))
+        .get(uri)
         .timeout(const Duration(seconds: 20));
 
     if (response.statusCode != 200) {
-      throw Exception(
-        'Server error. Please try again later.',
-      );
+      throw Exception('Server error: ${response.statusCode}');
     }
 
     return jsonDecode(response.body);
   }
 
-  // 1. Fetch all categories
-  static Future<List<Category>> fetchCategories() async {
+  Future<List<Category>> getCategories() async {
     final data = await _get('categories.php');
+    final List<dynamic> items = data['categories'] ?? [];
 
-    final List<dynamic> categoriesJson =
-        data['categories'] ?? [];
-
-    return categoriesJson
-        .map((item) => Category.fromJson(item))
+    return items
+        .map((item) => Category.fromJson(
+            Map<String, dynamic>.from(item)))
         .toList();
   }
 
-  // 2. Fetch meals from a category
-  static Future<List<Meal>> fetchMealsByCategory(
-    String categoryName,
-  ) async {
-    final category = Uri.encodeQueryComponent(categoryName);
+  Future<List<Meal>> getMealsByCategory(String category) async {
+    final endpoint =
+        'filter.php?c=${Uri.encodeQueryComponent(category)}';
 
-    final data = await _get('filter.php?c=$category');
+    final data = await _get(endpoint);
+    final List<dynamic> items = data['meals'] ?? [];
 
-    final List<dynamic>? mealsJson = data['meals'];
-
-    if (mealsJson == null) {
-      return [];
-    }
-
-    return mealsJson
-        .map((item) => Meal.fromJson(item))
+    return items
+        .map((item) => Meal.fromJson(
+            Map<String, dynamic>.from(item)))
         .toList();
   }
 
-  // 3. Fetch complete meal details
-  static Future<Meal?> fetchMealDetails(
-    String mealId,
-  ) async {
-    final data = await _get('lookup.php?i=$mealId');
+  Future<Meal> getMealDetails(String id) async {
+    final data = await _get(
+      'lookup.php?i=${Uri.encodeQueryComponent(id)}',
+    );
 
-    final List<dynamic>? mealsJson = data['meals'];
+    final List<dynamic> items = data['meals'] ?? [];
 
-    if (mealsJson == null || mealsJson.isEmpty) {
-      return null;
+    if (items.isEmpty) {
+      throw Exception('Recipe details not found.');
     }
 
-    return Meal.fromJson(mealsJson.first);
+    return Meal.fromJson(
+      Map<String, dynamic>.from(items.first),
+    );
   }
 
-  // 4. Search meals by name
-  static Future<List<Meal>> searchMeals(
-    String mealName,
-  ) async {
-    final query = Uri.encodeQueryComponent(mealName);
+  Future<List<Meal>> searchMeals(String query) async {
+    final data = await _get(
+      'search.php?s=${Uri.encodeQueryComponent(query)}',
+    );
 
-    final data = await _get('search.php?s=$query');
+    final List<dynamic> items = data['meals'] ?? [];
 
-    final List<dynamic>? mealsJson = data['meals'];
+    return items
+        .map((item) => Meal.fromJson(
+            Map<String, dynamic>.from(item)))
+        .toList();
+  }
 
-    if (mealsJson == null) {
-      return [];
+  Future<Meal> getRandomMeal() async {
+    final data = await _get('random.php');
+    final List<dynamic> items = data['meals'] ?? [];
+
+    if (items.isEmpty) {
+      throw Exception('Could not find a random recipe.');
     }
 
-    return mealsJson
-        .map((item) => Meal.fromJson(item))
-        .toList();
+    return Meal.fromJson(
+      Map<String, dynamic>.from(items.first),
+    );
   }
 }

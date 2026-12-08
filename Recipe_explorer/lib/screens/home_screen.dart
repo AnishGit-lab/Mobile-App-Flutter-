@@ -1,5 +1,4 @@
-
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import '../models/category.dart';
 import '../models/meal.dart';
@@ -7,13 +6,11 @@ import '../services/meal_api.dart';
 import 'meal_list_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  final List<Meal> favorites;
-  final Future<void> Function(Meal) onToggleFavorite;
+  final ValueChanged<Meal> onOpenMeal;
 
   const HomeScreen({
     super.key,
-    required this.favorites,
-    required this.onToggleFavorite,
+    required this.onOpenMeal,
   });
 
   @override
@@ -21,51 +18,73 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  List<Category> categories = [];
+  final MealApi _api = MealApi();
 
-  bool isLoading = true;
-  String errorMessage = '';
+  List<Category> _categories = [];
+  bool _loading = true;
+  String? _error;
+  bool _randomLoading = false;
 
   @override
   void initState() {
     super.initState();
-    loadCategories();
+    _loadCategories();
   }
 
-  Future<void> loadCategories() async {
+  Future<void> _loadCategories() async {
     setState(() {
-      isLoading = true;
-      errorMessage = '';
+      _loading = true;
+      _error = null;
     });
 
     try {
-      final result = await MealApi.fetchCategories();
+      final result = await _api.getCategories();
 
       if (!mounted) return;
 
       setState(() {
-        categories = result;
-        isLoading = false;
+        _categories = result;
+        _loading = false;
       });
-    } catch (error) {
+    } catch (e) {
       if (!mounted) return;
 
       setState(() {
-        errorMessage =
-            'Unable to load categories. Please check your internet connection.';
-        isLoading = false;
+        _error = e.toString();
+        _loading = false;
       });
     }
   }
 
-  void openCategory(Category category) {
+  Future<void> _openRandomMeal() async {
+    setState(() => _randomLoading = true);
+
+    try {
+      final meal = await _api.getRandomMeal();
+
+      if (!mounted) return;
+
+      widget.onOpenMeal(meal);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not load random meal: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _randomLoading = false);
+      }
+    }
+  }
+
+  void _openCategory(Category category) {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => MealListScreen(
-          categoryName: category.name,
-          favorites: widget.favorites,
-          onToggleFavorite: widget.onToggleFavorite,
+        builder: (_) => MealListScreen(
+          category: category,
+          onOpenMeal: widget.onOpenMeal,
         ),
       ),
     );
@@ -73,124 +92,109 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text(
-          'Recipe Explorer',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-          ),
+          'MoM Recipe',
+          style: TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
       body: RefreshIndicator(
-        onRefresh: loadCategories,
+        onRefresh: _loadCategories,
         child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
           children: [
-            const Text(
-              'Welcome to My Kitchen!',
-              style: TextStyle(
-                fontSize: 24,
+            Text(
+              'Discover delicious recipes',
+              style: theme.textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
             ),
-            const SizedBox(height: 8),
-            const Text(
-              'Discover delicious recipes from around the world.',
-              style: TextStyle(fontSize: 15),
+            const SizedBox(height: 6),
+            Text(
+              'Find inspiration for your next meal.',
+              style: theme.textTheme.bodyMedium,
             ),
-            const SizedBox(height: 24),
-            const Text(
+            const SizedBox(height: 20),
+            SizedBox(
+              height: 54,
+              child: FilledButton.icon(
+                onPressed: _randomLoading ? null : _openRandomMeal,
+                icon: _randomLoading
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : const Icon(Icons.shuffle),
+                label: const Text('Surprise Me - Random Recipe'),
+              ),
+            ),
+            const SizedBox(height: 25),
+            Text(
               'Explore Categories',
-              style: TextStyle(
-                fontSize: 20,
+              style: theme.textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
             ),
-            const SizedBox(height: 16),
-
-            if (isLoading)
+            const SizedBox(height: 14),
+            if (_loading)
               const Padding(
-                padding: EdgeInsets.all(60),
-                child: Center(
-                  child: CircularProgressIndicator(),
-                ),
+                padding: EdgeInsets.all(35),
+                child: Center(child: CircularProgressIndicator()),
               )
-            else if (errorMessage.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.all(30),
-                child: Column(
-                  children: [
-                    const Icon(
-                      Icons.wifi_off,
-                      size: 55,
-                      color: Colors.grey,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      errorMessage,
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 15),
-                    ElevatedButton.icon(
-                      onPressed: loadCategories,
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Retry'),
-                    ),
-                  ],
-                ),
-              )
-            else if (categories.isEmpty)
-              const Center(
-                child: Text('No categories found.'),
+            else if (_error != null)
+              Column(
+                children: [
+                  const Icon(Icons.cloud_off, size: 45),
+                  const SizedBox(height: 10),
+                  Text('Could not load categories.\n$_error'),
+                  TextButton(
+                    onPressed: _loadCategories,
+                    child: const Text('Try Again'),
+                  ),
+                ],
               )
             else
               GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                itemCount: categories.length,
+                itemCount: _categories.length,
                 gridDelegate:
                     const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
-                  crossAxisSpacing: 14,
-                  mainAxisSpacing: 14,
-                  childAspectRatio: 1.15,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: 0.95,
                 ),
                 itemBuilder: (context, index) {
-                  final category = categories[index];
+                  final category = _categories[index];
 
-                  return GestureDetector(
-                    onTap: () => openCategory(category),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(15),
-                      child: Stack(
-                        fit: StackFit.expand,
+                  return Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => _openCategory(category),
+                      child: Column(
                         children: [
-                          Image.network(
-                            category.image,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) {
-                              return const ColoredBox(
-                                color: Colors.grey,
-                                child: Icon(
-                                  Icons.restaurant,
-                                  size: 45,
-                                ),
-                              );
-                            },
-                          ),
-                          Container(
-                            color: Colors.black.withValues(
-                              alpha: 0.45,
+                          Expanded(
+                            child: Image.network(
+                              category.image,
+                              width: double.infinity,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) =>
+                                  const Icon(Icons.restaurant, size: 45),
                             ),
                           ),
-                          Center(
+                          Padding(
+                            padding: const EdgeInsets.all(10),
                             child: Text(
                               category.name,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 19,
+                              style: theme.textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                               ),
                             ),

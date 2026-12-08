@@ -1,11 +1,10 @@
-
 class Category {
   final String id;
   final String name;
   final String image;
   final String description;
 
-  Category({
+  const Category({
     required this.id,
     required this.name,
     required this.image,
@@ -15,10 +14,9 @@ class Category {
   factory Category.fromJson(Map<String, dynamic> json) {
     return Category(
       id: json['idCategory']?.toString() ?? '',
-      name: json['strCategory']?.toString() ?? '',
+      name: json['strCategory']?.toString() ?? 'Unknown',
       image: json['strCategoryThumb']?.toString() ?? '',
-      description:
-          json['strCategoryDescription']?.toString() ?? '',
+      description: json['strCategoryDescription']?.toString() ?? '',
     );
   }
 }

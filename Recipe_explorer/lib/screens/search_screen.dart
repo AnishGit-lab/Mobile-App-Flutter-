@@ -1,227 +1,180 @@
-
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import '../models/meal.dart';
 import '../services/meal_api.dart';
 import '../widgets/meal_card.dart';
-import 'meal_detail_screen.dart';
 
 class SearchScreen extends StatefulWidget {
+  final ValueChanged<Meal> onOpenMeal;
   final List<Meal> favorites;
-  final Future<void> Function(Meal) onToggleFavorite;
+  final ValueChanged<Meal> onFavoriteTap;
 
   const SearchScreen({
     super.key,
+    required this.onOpenMeal,
     required this.favorites,
-    required this.onToggleFavorite,
+    required this.onFavoriteTap,
   });
 
   @override
-  State<SearchScreen> createState() =>
-      _SearchScreenState();
+  State<SearchScreen> createState() => _SearchScreenState();
 }
 
 class _SearchScreenState extends State<SearchScreen> {
-  final TextEditingController searchController =
-      TextEditingController();
+  final MealApi _api = MealApi();
+  final TextEditingController _controller = TextEditingController();
 
-  List<Meal> searchResults = [];
-
-  bool isLoading = false;
-  bool hasSearched = false;
-
-  String errorMessage = '';
+  List<Meal> _results = [];
+  bool _loading = false;
+  String? _error;
+  bool _searched = false;
 
   @override
   void dispose() {
-    searchController.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
-  Future<void> searchMeals() async {
-    final query = searchController.text.trim();
+  Future<void> _search() async {
+    final query = _controller.text.trim();
 
     if (query.isEmpty) {
       setState(() {
-        errorMessage = 'Please enter a meal name.';
-        hasSearched = false;
+        _results = [];
+        _searched = false;
+        _error = null;
       });
       return;
     }
 
     setState(() {
-      isLoading = true;
-      hasSearched = true;
-      errorMessage = '';
-      searchResults = [];
+      _loading = true;
+      _error = null;
+      _searched = true;
     });
 
     try {
-      final results = await MealApi.searchMeals(query);
+      final result = await _api.searchMeals(query);
 
       if (!mounted) return;
 
       setState(() {
-        searchResults = results;
-        isLoading = false;
+        _results = result;
+        _loading = false;
       });
-    } catch (error) {
+    } catch (e) {
       if (!mounted) return;
 
       setState(() {
-        errorMessage =
-            'Search failed. Please check your internet connection.';
-        isLoading = false;
+        _error = e.toString();
+        _loading = false;
       });
     }
   }
 
-  void clearSearch() {
-    searchController.clear();
+  Future<void> _openMeal(Meal meal) async {
+    try {
+      final details = await _api.getMealDetails(meal.id);
 
-    setState(() {
-      searchResults = [];
-      isLoading = false;
-      hasSearched = false;
-      errorMessage = '';
-    });
-  }
+      if (!mounted) return;
 
-  void openMeal(Meal meal) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => MealDetailScreen(
-          mealId: meal.id,
-          favorites: widget.favorites,
-          onToggleFavorite: widget.onToggleFavorite,
-        ),
-      ),
-    );
+      widget.onOpenMeal(details);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not load recipe: $e')),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Search Recipes'),
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: TextField(
-              controller: searchController,
+      appBar: AppBar(title: const Text('Search Recipes')),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            TextField(
+              controller: _controller,
               textInputAction: TextInputAction.search,
-              onSubmitted: (_) => searchMeals(),
+              onSubmitted: (_) => _search(),
               decoration: InputDecoration(
-                hintText: 'Search meal name...',
+                hintText: 'Search by meal name...',
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: IconButton(
-                  onPressed: clearSearch,
                   icon: const Icon(Icons.clear),
-                  tooltip: 'Clear search',
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(15),
+                  onPressed: () {
+                    _controller.clear();
+                    setState(() {
+                      _results = [];
+                      _searched = false;
+                      _error = null;
+                    });
+                  },
                 ),
               ),
             ),
-          ),
-
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: SizedBox(
+            const SizedBox(height: 12),
+            SizedBox(
               width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: isLoading ? null : searchMeals,
-                icon: const Icon(Icons.search),
-                label: const Text('Search'),
+              child: FilledButton(
+                onPressed: _loading ? null : _search,
+                child: const Text('Search'),
               ),
             ),
-          ),
-
-          const SizedBox(height: 10),
-
-          Expanded(
-            child: isLoading
-                ? const Center(
-                    child: CircularProgressIndicator(),
-                  )
-                : errorMessage.isNotEmpty
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(20),
+            const SizedBox(height: 16),
+            Expanded(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _error != null
+                      ? Center(
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                errorMessage,
-                                textAlign: TextAlign.center,
+                              Text('Search failed: $_error'),
+                              TextButton(
+                                onPressed: _search,
+                                child: const Text('Try Again'),
                               ),
-                              const SizedBox(height: 15),
-                              if (hasSearched)
-                                ElevatedButton.icon(
-                                  onPressed: searchMeals,
-                                  icon: const Icon(Icons.refresh),
-                                  label: const Text('Retry'),
-                                ),
                             ],
                           ),
-                        ),
-                      )
-                    : !hasSearched
-                        ? const Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.restaurant_menu,
-                                  size: 65,
-                                  color: Colors.grey,
-                                ),
-                                SizedBox(height: 12),
-                                Text(
-                                  'Search for your favorite recipes!',
-                                ),
-                              ],
-                            ),
-                          )
-                        : searchResults.isEmpty
-                            ? const Center(
-                                child: Padding(
-                                  padding: EdgeInsets.all(20),
-                                  child: Text(
-                                    'No meals found. Please try another name.',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: 17,
-                                    ),
+                        )
+                      : !_searched
+                          ? const Center(
+                              child: Text('Search for your favorite meal.'),
+                            )
+                          : _results.isEmpty
+                              ? const Center(
+                                  child: Text('No recipes found.'),
+                                )
+                              : GridView.builder(
+                                  itemCount: _results.length,
+                                  gridDelegate:
+                                      const SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: 2,
+                                    crossAxisSpacing: 12,
+                                    mainAxisSpacing: 12,
+                                    childAspectRatio: 0.82,
                                   ),
-                                ),
-                              )
-                            : GridView.builder(
-                                padding: const EdgeInsets.all(12),
-                                itemCount: searchResults.length,
-                                gridDelegate:
-                                    const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 2,
-                                  crossAxisSpacing: 12,
-                                  mainAxisSpacing: 12,
-                                  childAspectRatio: 0.72,
-                                ),
-                                itemBuilder: (context, index) {
-                                  final meal =
-                                      searchResults[index];
+                                  itemBuilder: (context, index) {
+                                    final meal = _results[index];
 
-                                  return MealCard(
-                                    meal: meal,
-                                    onTap: () => openMeal(meal),
-                                  );
-                                },
-                              ),
-          ),
-        ],
+                                    return MealCard(
+                                      meal: meal,
+                                      onTap: () => _openMeal(meal),
+                                      isFavorite: widget.favorites.any(
+                                        (item) => item.id == meal.id,
+                                      ),
+                                      onFavoriteTap: () =>
+                                          widget.onFavoriteTap(meal),
+                                    );
+                                  },
+                                ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -1,4 +1,3 @@
-
 class Meal {
   final String id;
   final String name;
@@ -6,18 +5,18 @@ class Meal {
   final String category;
   final String area;
   final String instructions;
-  final String youtube;
+  final String youtubeUrl;
   final List<String> ingredients;
   final List<String> measures;
 
-  Meal({
+  const Meal({
     required this.id,
     required this.name,
     required this.image,
     this.category = '',
     this.area = '',
     this.instructions = '',
-    this.youtube = '',
+    this.youtubeUrl = '',
     this.ingredients = const [],
     this.measures = const [],
   });
@@ -27,44 +26,45 @@ class Meal {
     final List<String> measures = [];
 
     for (int i = 1; i <= 20; i++) {
-      final ingredient = json['strIngredient$i'];
-      final measure = json['strMeasure$i'];
+      final ingredient = json['strIngredient$i']?.toString().trim() ?? '';
+      final measure = json['strMeasure$i']?.toString().trim() ?? '';
 
-      if (ingredient != null &&
-          ingredient.toString().trim().isNotEmpty) {
-        ingredients.add(ingredient.toString().trim());
-        measures.add(measure?.toString().trim() ?? '');
+      if (ingredient.isNotEmpty) {
+        ingredients.add(ingredient);
+        measures.add(measure);
       }
     }
 
     return Meal(
       id: json['idMeal']?.toString() ?? '',
-      name: json['strMeal']?.toString() ?? '',
+      name: json['strMeal']?.toString() ?? 'Unknown meal',
       image: json['strMealThumb']?.toString() ?? '',
       category: json['strCategory']?.toString() ?? '',
       area: json['strArea']?.toString() ?? '',
       instructions: json['strInstructions']?.toString() ?? '',
-      youtube: json['strYoutube']?.toString() ?? '',
+      youtubeUrl: json['strYoutube']?.toString() ?? '',
       ingredients: ingredients,
       measures: measures,
     );
   }
 
   Map<String, dynamic> toJson() {
-    return {
+    final Map<String, dynamic> data = {
       'idMeal': id,
       'strMeal': name,
       'strMealThumb': image,
       'strCategory': category,
       'strArea': area,
       'strInstructions': instructions,
-      'strYoutube': youtube,
-      for (int i = 0; i < 20; i++)
-        'strIngredient${i + 1}':
-            i < ingredients.length ? ingredients[i] : '',
-      for (int i = 0; i < 20; i++)
-        'strMeasure${i + 1}':
-            i < measures.length ? measures[i] : '',
+      'strYoutube': youtubeUrl,
     };
+
+    for (int i = 0; i < ingredients.length; i++) {
+      data['strIngredient${i + 1}'] = ingredients[i];
+      data['strMeasure${i + 1}'] =
+          i < measures.length ? measures[i] : '';
+    }
+
+    return data;
   }
 }
