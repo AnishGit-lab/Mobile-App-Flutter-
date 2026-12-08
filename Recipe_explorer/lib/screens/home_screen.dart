@@ -1,11 +1,20 @@
 
 import 'package:material_ui/material_ui.dart';
+
 import '../models/category.dart';
+import '../models/meal.dart';
 import '../services/meal_api.dart';
 import 'meal_list_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  final List<Meal> favorites;
+  final Future<void> Function(Meal) onToggleFavorite;
+
+  const HomeScreen({
+    super.key,
+    required this.favorites,
+    required this.onToggleFavorite,
+  });
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -15,159 +24,183 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Category> categories = [];
 
   bool isLoading = true;
-
   String errorMessage = '';
 
-  Future<void> loadCategories() async {
-  try {
-    final result = await MealApi.fetchCategories();
-
-    setState(() {
-      categories = result;
-      isLoading = false;
-    });
-  } catch (error) {
-    debugPrint('API Error: $error');
-    setState(() {
-      errorMessage = error.toString();
-      isLoading = false;
-    });
+  @override
+  void initState() {
+    super.initState();
+    loadCategories();
   }
-}
 
-@override
-void initState() {
-  super.initState();
-  loadCategories();
-}
+  Future<void> loadCategories() async {
+    setState(() {
+      isLoading = true;
+      errorMessage = '';
+    });
+
+    try {
+      final result = await MealApi.fetchCategories();
+
+      if (!mounted) return;
+
+      setState(() {
+        categories = result;
+        isLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        errorMessage =
+            'Unable to load categories. Please check your internet connection.';
+        isLoading = false;
+      });
+    }
+  }
+
+  void openCategory(Category category) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => MealListScreen(
+          categoryName: category.name,
+          favorites: widget.favorites,
+          onToggleFavorite: widget.onToggleFavorite,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: const Color.fromARGB(255, 98, 100, 121),
-        foregroundColor: Colors.white,
-        centerTitle: true,
         title: const Text(
           'Recipe Explorer',
           style: TextStyle(
-            fontSize: 24,
             fontWeight: FontWeight.bold,
           ),
         ),
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      body: RefreshIndicator(
+        onRefresh: loadCategories,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
           children: [
             const Text(
-              'Welcome to My Kitchen',
+              'Welcome to My Kitchen!',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Discover delicious recipes from around the world.',
+              style: TextStyle(fontSize: 15),
+            ),
+            const SizedBox(height: 24),
+            const Text(
+              'Explore Categories',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
-              'Find your favorite meals and explore new tastes!',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Categories',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 16),
 
-            Expanded(
-              child:isLoading 
-              ? const Center(
-                child: CircularProgressIndicator(),
+            if (isLoading)
+              const Padding(
+                padding: EdgeInsets.all(60),
+                child: Center(
+                  child: CircularProgressIndicator(),
+                ),
               )
-              : errorMessage.isNotEmpty
-              ? Center(
+            else if (errorMessage.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.all(30),
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(errorMessage),
-                    const SizedBox(height: 10),
-                    ElevatedButton(
-                      onPressed: (){
-                        setState(() {
-                          isLoading = true;
-                          errorMessage = '';
-                        });
-                        loadCategories();
-                      },
-                      child: const Text('Retry'),
+                    const Icon(
+                      Icons.wifi_off,
+                      size: 55,
+                      color: Colors.grey,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      errorMessage,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 15),
+                    ElevatedButton.icon(
+                      onPressed: loadCategories,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Retry'),
                     ),
                   ],
                 ),
               )
-               : GridView.builder(
-              itemCount: categories.length,
-              gridDelegate:
-                  const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                  crossAxisSpacing: 16,
-                  mainAxisSpacing: 16,
-                  childAspectRatio: 1.3,
+            else if (categories.isEmpty)
+              const Center(
+                child: Text('No categories found.'),
+              )
+            else
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: categories.length,
+                gridDelegate:
+                    const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 14,
+                  mainAxisSpacing: 14,
+                  childAspectRatio: 1.15,
                 ),
                 itemBuilder: (context, index) {
                   final category = categories[index];
 
                   return GestureDetector(
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                    builder: (context) => MealListScreen(
-                      categoryName: category.name,
-                      ), ),
-                      );
-                    },
-                   
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Image.network(
-                          category.image,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) {
-                            return const ColoredBox(
-                              color: Colors.orange,
-                              child: Icon(
-                                Icons.restaurant, 
-                                size: 40),
-                            );
-                          },
-                        ),
-                        Container(
-                          color: Colors.black.withValues(alpha: 0.5),
-                        ),
-                        Center(
-                          child: Text(
-                            category.name,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
+                    onTap: () => openCategory(category),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(15),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.network(
+                            category.image,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) {
+                              return const ColoredBox(
+                                color: Colors.grey,
+                                child: Icon(
+                                  Icons.restaurant,
+                                  size: 45,
+                                ),
+                              );
+                            },
+                          ),
+                          Container(
+                            color: Colors.black.withValues(
+                              alpha: 0.45,
                             ),
                           ),
-                        ),
-                      ],
+                          Center(
+                            child: Text(
+                              category.name,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 19,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 },
               ),
-            ),
           ],
         ),
       ),
