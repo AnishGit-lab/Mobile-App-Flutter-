@@ -22,6 +22,10 @@ class MoMRecipeApp extends StatefulWidget {
 }
 
 class _MoMRecipeAppState extends State<MoMRecipeApp> {
+  // Provides direct access to the Navigator inside MaterialApp.
+  final GlobalKey<NavigatorState> _navigatorKey =
+      GlobalKey<NavigatorState>();
+
   int _selectedIndex = 0;
   bool _darkMode = false;
   bool _favoritesLoaded = false;
@@ -38,14 +42,19 @@ class _MoMRecipeAppState extends State<MoMRecipeApp> {
   Future<void> _loadFavorites() async {
     try {
       final saved = await _storage.loadFavorites();
+
       if (!mounted) return;
+
       setState(() {
         _favorites = saved;
         _favoritesLoaded = true;
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() => _favoritesLoaded = true);
+
+      setState(() {
+        _favoritesLoaded = true;
+      });
     }
   }
 
@@ -65,20 +74,25 @@ class _MoMRecipeAppState extends State<MoMRecipeApp> {
     await _storage.saveFavorites(_favorites);
   }
 
+  // Opens recipe details from Home, Search, or Favorites.
+  // Uses the Navigator key instead of the parent widget context.
   void _openMeal(Meal meal) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => MealDetailScreen(
-          meal: meal,
-          isFavorite: _isFavorite(meal),
-          onFavoriteTap: () => _toggleFavorite(meal),
-          isFavoriteNow: () => _isFavorite(meal),
-        ),
-      ),
-    ).then((_) {
-      if (mounted) setState(() {});
-    });
+    _navigatorKey.currentState!
+        .push(
+          MaterialPageRoute(
+            builder: (_) => MealDetailScreen(
+              meal: meal,
+              isFavorite: _isFavorite(meal),
+              onFavoriteTap: () => _toggleFavorite(meal),
+              isFavoriteNow: () => _isFavorite(meal),
+            ),
+          ),
+        )
+        .then((_) {
+          if (mounted) {
+            setState(() {});
+          }
+        });
   }
 
   ThemeData _theme(bool dark) {
@@ -124,12 +138,15 @@ class _MoMRecipeAppState extends State<MoMRecipeApp> {
       AboutScreen(
         darkMode: _darkMode,
         onDarkModeChanged: (value) {
-          setState(() => _darkMode = value);
+          setState(() {
+            _darkMode = value;
+          });
         },
       ),
     ];
 
     return MaterialApp(
+      navigatorKey: _navigatorKey,
       debugShowCheckedModeBanner: false,
       title: 'MoM Recipe',
       theme: _theme(false),
@@ -137,7 +154,9 @@ class _MoMRecipeAppState extends State<MoMRecipeApp> {
       themeMode: _darkMode ? ThemeMode.dark : ThemeMode.light,
       home: Scaffold(
         body: !_favoritesLoaded
-            ? const Center(child: CircularProgressIndicator())
+            ? const Center(
+                child: CircularProgressIndicator(),
+              )
             : IndexedStack(
                 index: _selectedIndex,
                 children: pages,
@@ -145,7 +164,9 @@ class _MoMRecipeAppState extends State<MoMRecipeApp> {
         bottomNavigationBar: NavigationBar(
           selectedIndex: _selectedIndex,
           onDestinationSelected: (index) {
-            setState(() => _selectedIndex = index);
+            setState(() {
+              _selectedIndex = index;
+            });
           },
           destinations: const [
             NavigationDestination(

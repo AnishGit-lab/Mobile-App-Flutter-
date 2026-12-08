@@ -23,7 +23,7 @@ class MealDetailScreen extends StatefulWidget {
 }
 
 class _MealDetailScreenState extends State<MealDetailScreen> {
-  // Separate the API cooking instructions into readable steps.
+  // Separate API cooking instructions into readable steps.
   List<String> getInstructionSteps(String instructions) {
     if (instructions.trim().isEmpty) {
       return [];
@@ -33,7 +33,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
         .replaceAll('\r\n', '\n')
         .replaceAll('\r', '\n');
 
-    // First, try separating instructions by paragraphs or lines.
+    // First, separate instructions by paragraphs or lines.
     List<String> steps = normalized
         .split(RegExp(r'\n+'))
         .map((step) => step.trim())
@@ -50,23 +50,26 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     }
 
     // Remove existing numbering and bullet symbols.
-    return steps.map((step) {
-      return step
-          .replaceFirst(
-            RegExp(
-              r'^(?:step\s*)?\d+[\.\):\-]\s*|^[-•]\s*',
-              caseSensitive: false,
-            ),
-            '',
-          )
-          .trim();
-    }).where((step) => step.isNotEmpty).toList();
+    return steps
+        .map((step) {
+          return step
+              .replaceFirst(
+                RegExp(
+                  r'^(?:step\s*)?\d+[\.\):\-]\s*|^[-•]\s*',
+                  caseSensitive: false,
+                ),
+                '',
+              )
+              .trim();
+        })
+        .where((step) => step.isNotEmpty)
+        .toList();
   }
 
   Future<void> _openYoutube() async {
     final url = widget.meal.youtubeUrl;
 
-    if (url == null || url.trim().isEmpty) {
+    if (url.trim().isEmpty) {
       _showMessage('No cooking video is available for this meal.');
       return;
     }
@@ -89,7 +92,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       if (!launched && mounted) {
         _showMessage('Could not open the cooking video.');
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         _showMessage('Could not open the cooking video.');
       }
@@ -107,7 +110,10 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
       padding: const EdgeInsets.only(bottom: 14),
       child: Row(
         children: [
-          Icon(icon, color: Theme.of(context).colorScheme.primary),
+          Icon(
+            icon,
+            color: Theme.of(context).colorScheme.primary,
+          ),
           const SizedBox(width: 10),
           Text(
             title,
@@ -183,7 +189,10 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     if (steps.isEmpty) {
       return const Text(
         'Cooking instructions are not available for this meal.',
-        style: TextStyle(fontSize: 15, height: 1.6),
+        style: TextStyle(
+          fontSize: 15,
+          height: 1.6,
+        ),
       );
     }
 
@@ -199,8 +208,10 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
             children: [
               CircleAvatar(
                 radius: 18,
-                backgroundColor: Theme.of(context).colorScheme.primary,
-                foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                backgroundColor:
+                    Theme.of(context).colorScheme.primary,
+                foregroundColor:
+                    Theme.of(context).colorScheme.onPrimary,
                 child: Text(
                   '$stepNumber',
                   style: const TextStyle(
@@ -250,7 +261,12 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                   : Icons.favorite_border,
               color: widget.isFavoriteNow() ? Colors.red : null,
             ),
-            onPressed: widget.onFavoriteTap,
+            onPressed: () {
+              widget.onFavoriteTap();
+
+              // Rebuild this screen to update the heart immediately.
+              setState(() {});
+            },
           ),
         ],
       ),
@@ -271,7 +287,10 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                         .colorScheme
                         .surfaceContainerHighest,
                     child: const Center(
-                      child: Icon(Icons.restaurant, size: 65),
+                      child: Icon(
+                        Icons.restaurant,
+                        size: 65,
+                      ),
                     ),
                   );
                 },
@@ -355,7 +374,9 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                       icon: const Icon(Icons.play_circle_fill),
                       label: const Text('Watch Cooking Video'),
                       style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 15),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 15,
+                        ),
                       ),
                     ),
                   ),
